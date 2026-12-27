@@ -6,7 +6,27 @@ import { load } from "cheerio";
 const root = resolve(import.meta.dirname, "..");
 const pages = readdirSync(root).filter((file) => file.endsWith(".html"));
 for (const file of pages) {
-  const $ = load(readFileSync(resolve(root, file), "utf8"));
+  const html = readFileSync(resolve(root, file), "utf8");
+  const $ = load(html);
+  const options = "https://fynxnews.com/apps#iphone";
+  for (const selector of [".mobile-download", ".nav-download", "footer"]) {
+    const links = $(selector).is("a") ? $(selector) : $(selector).find("a");
+    assert(links.is(`[href="${options}"]`), `${file}: ${selector} needs iPhone options`);
+  }
+  assert.doesNotMatch(
+    html,
+    /apps\.apple\.com|itunes\.apple\.com|apple-itunes-app|installUrl|itms-apps:|6752357210/i,
+    `${file}: unverified App Store action or metadata`,
+  );
+  assert.doesNotMatch(
+    $("body").text().replace(/\s+/g, " "),
+    /download (?:for iOS|FYNX)|free to download|currently available on iOS/i,
+    `${file}: unverified download copy`,
+  );
+  if (file === "index.html") {
+    assert.equal($(".hero-actions .primary").attr("href"), options);
+    assert.match($(".hero-description").text(), /US App Store listing/);
+  }
   assert.equal($("h1").length, 1, `${file}: one main heading`);
   assert.equal($("#main").length, 1, `${file}: main landmark`);
   const ids = $("[id]")
